@@ -18,7 +18,7 @@ export class FlagsmithCompletionProvider implements vscode.CompletionItemProvide
     const linePrefix = document.lineAt(position).text.substring(0, position.character);
 
     // Heuristic: check if inside hasFeature(", getValue(", isFeatureEnabled(", or useFlags(["
-    const match = /(?:flagsmith\.)?(?:hasFeature|getValue|isFeatureEnabled|useFlags)\s*\(\s*(?:\[\s*)?['"]([^'"]*)$/.test(
+    const match = /(?:\bflagsmith\.)?\b(?:hasFeature|getValue|isFeatureEnabled|useFlags)\s*\(\s*(?:\[\s*)?['"]([^'"]*)$/.test(
       linePrefix
     );
 
