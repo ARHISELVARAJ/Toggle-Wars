@@ -1,16 +1,16 @@
 import * as vscode from 'vscode';
 import { FlagStore } from './flagStore';
 import { FlagsmithCodeLensProvider } from './codeLensProvider';
+import { FlagsmithDiagnosticProvider, FLAG_DIAGNOSTIC_CODE } from './diagnosticsProvider';
 
 export * from './flagStore';
 export * from './codeLensProvider';
+export * from './diagnosticsProvider';
 
 export function registerEditorFeatures(context: vscode.ExtensionContext): void {
   const store = FlagStore.getInstance();
   context.subscriptions.push(store);
 
-  // 1. Register CodeLens Provider for TS and JS documents
-  const codeLensProvider = new FlagsmithCodeLensProvider(store);
   const selector: vscode.DocumentFilter[] = [
     { language: 'typescript', scheme: 'file' },
     { language: 'typescriptreact', scheme: 'file' },
@@ -18,12 +18,23 @@ export function registerEditorFeatures(context: vscode.ExtensionContext): void {
     { language: 'javascriptreact', scheme: 'file' },
   ];
 
+  // 1. Register CodeLens Provider
+  const codeLensProvider = new FlagsmithCodeLensProvider(store);
   context.subscriptions.push(
     codeLensProvider,
     vscode.languages.registerCodeLensProvider(selector, codeLensProvider)
   );
 
-  // 2. Register CodeLens Action Commands
+  // 2. Register Diagnostics & QuickFix Provider
+  const diagnosticProvider = new FlagsmithDiagnosticProvider(store);
+  context.subscriptions.push(
+    diagnosticProvider,
+    vscode.languages.registerCodeActionsProvider(selector, diagnosticProvider, {
+      providedCodeActionKinds: [vscode.CodeActionKind.QuickFix],
+    })
+  );
+
+  // 3. Register Commands
   context.subscriptions.push(
     vscode.commands.registerCommand('flagsmithLens.toggleFlag', async (flagKey?: string) => {
       if (!flagKey) {
@@ -86,12 +97,46 @@ export function registerEditorFeatures(context: vscode.ExtensionContext): void {
       });
     }),
 
+    vscode.commands.registerCommand('flagsmithLens.createMissingFlag', async (flagKey?: string, uri?: vscode.Uri) => {
+      if (!flagKey) return;
+
+      const desc = await vscode.window.showInputBox({
+        prompt: `Enter description for new flag '${flagKey}' (or press Enter to accept default)`,
+        value: `Created via VS Code QuickFix from ${uri ? vscode.workspace.asRelativePath(uri.fsPath) : 'code'}`,
+      });
+      if (desc === undefined) return;
+
+      try {
+        await vscode.window.withProgress(
+          {
+            location: vscode.ProgressLocation.Notification,
+            title: `Creating flag '${flagKey}' in Flagsmith...`,
+          },
+          async () => {
+            await store.createFlag(flagKey, desc, false);
+          }
+        );
+
+        vscode.window.showInformationMessage(
+          `Flagsmith: Flag '${flagKey}' created successfully in Flagsmith!`
+        );
+
+        // Re-analyze active documents to immediately clear squigglies
+        for (const editor of vscode.window.visibleTextEditors) {
+          diagnosticProvider.analyzeDocument(editor.document);
+        }
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : String(err);
+        vscode.window.showErrorMessage(`Failed to create flag '${flagKey}': ${msg}`);
+      }
+    }),
+
     vscode.commands.registerCommand('flagsmithLens.analyzeImpact', async (flagKey?: string) => {
       if (!flagKey) return;
       vscode.window.showInformationMessage(`Flagsmith: Analyzing impact for '${flagKey}' across workspace...`);
     }),
 
-    vscode.commands.registerCommand('flagsmithLens.cleanFlag', async (_uri?: vscode.Uri, call?: unknown) => {
+    vscode.commands.registerCommand('flagsmithLens.cleanFlag', async (_uri?: vscode.Uri, _call?: unknown) => {
       vscode.window.showInformationMessage('Flagsmith: Stale flag clean triggered!');
     })
   );
