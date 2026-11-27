@@ -19,6 +19,7 @@ services:
       ALLOW_REGISTRATION_WITHOUT_INVITE: "True"
       ENABLE_ADMIN_ACCESS_USER_PASS: "True"
       TASK_RUN_METHOD: TASK_PROCESSOR
+      DJANGO_ALLOWED_HOSTS: "*"
     ports:
       - "8000:8000"
     depends_on:
