@@ -5,17 +5,20 @@ import { FlagsmithCodeLensProvider } from './codeLensProvider';
 import { FlagsmithDiagnosticProvider, FLAG_DIAGNOSTIC_CODE } from './diagnosticsProvider';
 import { FlagsmithCompletionProvider, FlagsmithHoverProvider } from './completionHoverProvider';
 import { StaleFlagCleaner } from './staleFlagCleaner';
+import { FeatureFlagImpactAnalyzer } from './impactAnalyzer';
 
 export * from './flagStore';
 export * from './codeLensProvider';
 export * from './diagnosticsProvider';
 export * from './completionHoverProvider';
 export * from './staleFlagCleaner';
+export * from './impactAnalyzer';
 
 export function registerEditorFeatures(context: vscode.ExtensionContext): void {
   const store = FlagStore.getInstance();
   const scanner = new AstFlagScanner();
   const staleCleaner = new StaleFlagCleaner(store);
+  const impactAnalyzer = new FeatureFlagImpactAnalyzer();
   context.subscriptions.push(store);
 
   const selector: vscode.DocumentFilter[] = [
@@ -181,8 +184,20 @@ export function registerEditorFeatures(context: vscode.ExtensionContext): void {
     }),
 
     vscode.commands.registerCommand('flagsmithLens.analyzeImpact', async (flagKey?: string) => {
-      if (!flagKey) return;
-      vscode.window.showInformationMessage(`Flagsmith: Analyzing impact for '${flagKey}' across workspace...`);
+      let targetFlag = flagKey;
+      if (!targetFlag) {
+        const flags = store.getFlagNames();
+        if (flags.length === 0) {
+          vscode.window.showInformationMessage('No Flagsmith flags available in cache to analyze.');
+          return;
+        }
+        targetFlag = await vscode.window.showQuickPick(flags, {
+          placeHolder: 'Select a feature flag to analyze workspace impact',
+        });
+      }
+
+      if (!targetFlag) return;
+      await impactAnalyzer.showImpactQuickPick(targetFlag);
     })
   );
 
