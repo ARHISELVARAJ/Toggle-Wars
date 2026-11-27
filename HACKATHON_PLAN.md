@@ -148,3 +148,77 @@ Agree on the **Shared TypeScript Interfaces** in `packages/core/src/types.ts` (e
 | **Day 2 (Nov 28, Evening)** | **INTEGRATION FREEZE:** Merge all 4 branches into `main`. Wire `extension.ts` so M2 & M3 share the same `FlagStore`. Test full flow: VS Code → Flagsmith → Chaos Proxy → Demo App. |
 | **Day 3 (Nov 29, Morning–Afternoon)** | Fix integration bugs, test on a fresh machine, package `.vsix`, finalize `README.md` with screenshots/architecture diagram. |
 | **Day 3 (Nov 29, 4:00–7:00 PM IST)** | Record & edit 2:30 min Demo Video. **Submit before 8:00 PM IST!** |
+
+---
+
+## 5. Coverage Audit & Gap Analysis (Work Split vs. Full Project)
+
+Comparing the 4-person work split against the full technical & hackathon requirements reveals **7 critical gaps** that must be covered so integration doesn't break on Day 2:
+
+| # | Gap Found | Why It Matters | Owner Assigned |
+| :--- | :--- | :--- | :--- |
+| **1** | **Monorepo Root & Shared `types.ts` Setup** | Nobody can start coding independently until `package.json` workspaces, `tsconfig.base.json`, and `packages/core/src/types.ts` exist on `main`. | **Member 1** (Hour 0) |
+| **2** | **CORS Handling in Chaos Proxy (`:8090`)** | The React/Vite `demo-app` runs in a browser (`localhost:5173`) and sends `OPTIONS` preflight + `X-Environment-Key` headers. Without CORS headers on `chaos-relay`, the demo app will be blocked by the browser. | **Member 1** |
+| **3** | **Extension Bundler (`esbuild`) & `.vsix` Packaging** | `vsce package` fails on npm workspace symlinks unless `packages/extension` is bundled into a single `dist/extension.js` using `esbuild`. | **Member 2 & Member 3** (shared build config) |
+| **4** | **Shared `extension.ts` & `FlagStore` Sync** | CodeLens (M2) and Sidebar TreeView (M3) must share **one** `FlagStore` instance so toggling a flag in CodeLens immediately updates the Sidebar (and vice versa). | **Member 2** (`FlagStore`) + **Member 3** (`extension.ts` wiring) |
+| **5** | **VS Code Status Bar Indicator** | A bottom status bar item (`Flagsmith: dev | Chaos: OFF`) gives instant visibility during the 2-min demo video. | **Member 3** |
+| **6** | **Demo App Auto-Polling & Persona Switcher** | For the Demo App to react live when you toggle a flag in VS Code, it needs `flagsmith.getFlags()` polling (e.g., every 2s) and a UI switch for `Anonymous` vs `Pro User (plan=pro)`. | **Member 4** |
+| **7** | **CLI Env Vars / CI Config & Pre-Commit Hook** | `flagguard audit` needs `--url`, `--api-key`, `--project-id` (or env vars) to run non-interactively in GitHub Actions and `.husky/pre-commit`. | **Member 4** |
+
+---
+
+## 6. Master Completion Checklist
+
+### Phase 0: Hour-0 Foundation (Everyone)
+- [ ] Monorepo `package.json` (npm workspaces) + `tsconfig.base.json` + `.gitignore` pushed to `main`
+- [ ] `packages/core/src/types.ts` locked and pushed to `main`
+- [ ] Self-hosted Flagsmith running via `docker-compose.yml` on `http://localhost:8000`
+- [ ] Test project + 4 flags (`new_pricing_ui`, `promo_banner_text`, `ai_smart_search`, `legacy_checkout_v1`) + `pro` segment created in Flagsmith
+- [ ] All 4 members cloned `main` and created their respective feature branches
+
+### Phase 1: Member 1 (`feat/core-and-chaos`)
+- [ ] `FlagsmithAdminClient`: `getProjects`, `getEnvironments`, `getFeatures`, `getFeatureStates`, `toggleFeatureState`, `createFeature`
+- [ ] `FlagsmithEdgeClient`: `evaluateIdentity(envKey, identifier, traits)` hitting `POST /api/v1/identities/`
+- [ ] `ChaosClient`: typed client for `:8091` (`getConfig`, `updateConfig`, `subscribeLogs`)
+- [ ] `AstFlagScanner` (using `typescript` compiler API): detects `hasFeature`, `getValue`, and `if/else` block ranges
+- [ ] `packages/chaos-relay` HTTP proxy on `:8090` forwarding to `:8000` **with CORS headers (`OPTIONS`, `Access-Control-Allow-*`)**
+- [ ] Chaos rules working: latency injection (`ms`), error injection (`500`/`503` `%` or outage), local flag overrides
+- [ ] Control API on `:8091` (`GET/POST /__chaos/config`, `GET /__chaos/logs` SSE stream)
+
+### Phase 2: Member 2 (`feat/vscode-editor`)
+- [ ] `FlagStore` with in-memory cache + `onDidUpdateFlags` event emitter
+- [ ] `CodeLensProvider`: shows `[dev: ON | prod: OFF] • Toggle • Clean` above flag calls
+- [ ] `DiagnosticProvider`: red/yellow squiggly on flag keys missing in Flagsmith
+- [ ] `CodeActionProvider` (QuickFix): 1-click *"Create flag in Flagsmith"*
+- [ ] `CompletionItemProvider`: autocomplete flag keys inside `hasFeature("")` / `getValue("")`
+- [ ] `HoverProvider`: Markdown table with flag description + state across all environments
+- [ ] `StaleFlagCleaner`: `WorkspaceEdit` that unwraps `if (flagsmith.hasFeature(...))` using AST ranges
+
+### Phase 3: Member 3 (`feat/vscode-views`)
+- [ ] `ConfigManager`: VS Code settings (`apiUrl`, `projectId`, `environmentKey`, `chaosUrl`) + `SecretStorage` for API keys
+- [ ] `FlagsmithTreeProvider`: Activity Bar icon + `Projects -> Environments -> Flags` tree with inline Toggle, Create, Refresh buttons
+- [ ] Command Palette commands: `Switch Environment`, `Create Flag`, `Refresh Flags`, `Open Studio`
+- [ ] VS Code Status Bar item showing active environment & Chaos status
+- [ ] Webview Panel (`Flagsmith Studio`) with proper CSP:
+  - [ ] Tab 1: **Persona Simulator** (traits input -> real `evaluateIdentity` call -> live flag table)
+  - [ ] Tab 2: **Chaos Controller** (latency slider, outage toggle, local override inputs -> `:8091` + live SSE log stream)
+- [ ] `extension.ts` wiring + `esbuild` bundle script + `vsce package` producing a working `.vsix`
+
+### Phase 4: Member 4 (`feat/cli-and-demo`)
+- [ ] `packages/cli` (`flagguard audit`): scans repo via `AstFlagScanner`, compares with Flagsmith API, exits `1` on undefined/typo flags
+- [ ] CLI supports `--url`, `--api-key`, `--project-id`, `--format markdown|json|text`, and env vars
+- [ ] `.github/workflows/flagguard.yml` + pre-commit hook example
+- [ ] `demo-app/` (React/Vite) using real `flagsmith` JS SDK pointed at `http://localhost:8090/api/v1/`
+- [ ] Demo App implements all 4 flags + 2s live polling + User Persona toggle (`Anonymous` vs `plan=pro`) + Error/Fallback UI for Chaos outages
+- [ ] Root `README.md` with architecture diagram, setup instructions, and how Flagsmith is used
+
+### Phase 5: Integration, Packaging & Submission (Nov 28 Evening – Nov 29)
+- [ ] All 4 branches merged into `main` cleanly
+- [ ] End-to-end test: Toggle in VS Code → Flagsmith updates → Demo App updates live
+- [ ] End-to-end test: Typo in Demo App → VS Code squiggly + `flagguard audit` fails with exit code `1`
+- [ ] End-to-end test: Enable Chaos Outage in VS Code → Proxy returns `500` → Demo App degrades gracefully
+- [ ] End-to-end test: 1-click Stale Flag Cleaner removes `legacy_checkout_v1` in Demo App
+- [ ] `.vsix` extension installed & verified on a clean VS Code window
+- [ ] 2–3 minute Demo Video recorded, edited, and uploaded
+- [ ] Submitted on WeMakeDevs before **Nov 29, 8:00 PM IST**
+
