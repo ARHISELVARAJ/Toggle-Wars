@@ -216,3 +216,54 @@ test('Member 3: Flagsmith Studio Webview Suite', async (t) => {
     assert.match(webviewSource, /logStream/);
   });
 });
+
+// ----------------------------------------------------------------------------
+// Test Suite 5: TreeView Command Delegators & Context Argument Extraction
+// ----------------------------------------------------------------------------
+test('Member 3: Command Delegators & Argument Extraction Suite', async (t) => {
+  function extractFlagKey(item) {
+    if (typeof item === 'string') return item.trim();
+    if (item && typeof item === 'object') {
+      return item.data?.flag?.feature?.name || item.label;
+    }
+    return undefined;
+  }
+
+  function extractEnvName(target) {
+    if (typeof target === 'string') return target.trim();
+    if (target && typeof target === 'object') {
+      return target.data?.envName || (typeof target.label === 'string' ? target.label.replace(/\s*\(Active\)$/i, '').trim() : undefined);
+    }
+    return undefined;
+  }
+
+  await t.test('1. Extracts flag key from TreeItem data object', () => {
+    const mockTreeItem = {
+      label: 'new_pricing_ui',
+      data: {
+        flag: { feature: { name: 'new_pricing_ui' } },
+        envName: 'Development',
+      }
+    };
+    const key = extractFlagKey(mockTreeItem);
+    assert.equal(key, 'new_pricing_ui');
+  });
+
+  await t.test('2. Extracts flag key from string argument or fallback label', () => {
+    assert.equal(extractFlagKey('legacy_checkout_v1'), 'legacy_checkout_v1');
+    assert.equal(extractFlagKey({ label: 'ai_smart_search' }), 'ai_smart_search');
+    assert.equal(extractFlagKey(undefined), undefined);
+  });
+
+  await t.test('3. Extracts environment name from TreeItem or string for direct switching', () => {
+    const mockEnvItem = {
+      label: 'Production (Active)',
+      data: { envName: 'Production' }
+    };
+    assert.equal(extractEnvName(mockEnvItem), 'Production');
+    assert.equal(extractEnvName({ label: 'Staging' }), 'Staging');
+    assert.equal(extractEnvName('Development'), 'Development');
+    assert.equal(extractEnvName(undefined), undefined);
+  });
+});
+

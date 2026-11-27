@@ -32,36 +32,61 @@ export function registerCommands(context: vscode.ExtensionContext): void {
       );
     }),
 
-    // 2. Switch Environment
-    vscode.commands.registerCommand('flagsmithLens.switchEnvironment', async () => {
-      let environments = store.getEnvironments();
+    // 2. Switch Environment (Supports optional direct environment item from TreeView or string)
+    vscode.commands.registerCommand('flagsmithLens.switchEnvironment', async (target?: unknown) => {
+      let chosenEnv: string | undefined;
 
-      if (environments.length === 0) {
-        // Try refreshing if empty
-        await store.refresh(true).catch(() => {});
-        environments = store.getEnvironments();
+      if (typeof target === 'string') {
+        chosenEnv = target.trim();
+      } else if (target && typeof target === 'object') {
+        const treeItem = target as {
+          data?: { envName?: string };
+          label?: string;
+        };
+        chosenEnv =
+          treeItem.data?.envName ||
+          (typeof treeItem.label === 'string'
+            ? treeItem.label.replace(/\s*\(Active\)$/i, '').trim()
+            : undefined);
       }
 
-      const activeEnv = store.getActiveEnvironment();
-      let envNames: string[] = environments.map((e) => e.name);
+      // If no valid environment provided, show interactive QuickPick
+      if (!chosenEnv) {
+        let environments = store.getEnvironments();
 
-      if (envNames.length === 0) {
-        // Fallback to standard environments if offline or unconfigured
-        envNames = ['Development', 'Production', 'Staging'];
+        if (environments.length === 0) {
+          // Try refreshing if empty
+          await store.refresh(true).catch(() => {});
+          environments = store.getEnvironments();
+        }
+
+        const activeEnv = store.getActiveEnvironment();
+        let envNames: string[] = environments.map((e) => e.name);
+
+        if (envNames.length === 0) {
+          // Fallback to standard environments if offline or unconfigured
+          envNames = ['Development', 'Production', 'Staging'];
+        }
+
+        const items: vscode.QuickPickItem[] = envNames.map((name) => ({
+          label:
+            name.toLowerCase() === activeEnv.toLowerCase()
+              ? `$(check) ${name}`
+              : `$(server-environment) ${name}`,
+          description:
+            name.toLowerCase() === activeEnv.toLowerCase()
+              ? 'Currently active'
+              : undefined,
+        }));
+
+        const selected = await vscode.window.showQuickPick(items, {
+          placeHolder: `Select active Flagsmith environment (Current: ${activeEnv})`,
+        });
+
+        if (!selected) return;
+        chosenEnv = selected.label.replace(/^\$\([a-z-]+\)\s*/, '').trim();
       }
 
-      const items: vscode.QuickPickItem[] = envNames.map((name) => ({
-        label: name.toLowerCase() === activeEnv.toLowerCase() ? `$(check) ${name}` : `$(server-environment) ${name}`,
-        description: name.toLowerCase() === activeEnv.toLowerCase() ? 'Currently active' : undefined,
-      }));
-
-      const selected = await vscode.window.showQuickPick(items, {
-        placeHolder: `Select active Flagsmith environment (Current: ${activeEnv})`,
-      });
-
-      if (!selected) return;
-
-      const chosenEnv = selected.label.replace(/^\$\([a-z-]+\)\s*/, '').trim();
       store.setActiveEnvironment(chosenEnv);
 
       // Persist to configuration
@@ -76,7 +101,30 @@ export function registerCommands(context: vscode.ExtensionContext): void {
       );
     }),
 
-    // 3. Create Flag
+    // 3. TreeView Toggle Delegator (Accepts TreeItem or string, extracts flag key, delegates to toggleFlag)
+    vscode.commands.registerCommand('flagsmithLens.toggleFlagFromTree', async (item?: unknown) => {
+      let flagKey: string | undefined;
+
+      if (typeof item === 'string') {
+        flagKey = item.trim();
+      } else if (item && typeof item === 'object') {
+        const treeItem = item as {
+          data?: { flag?: { feature?: { name?: string } } };
+          label?: string;
+        };
+        flagKey = treeItem.data?.flag?.feature?.name || treeItem.label;
+      }
+
+      if (!flagKey) {
+        vscode.window.showWarningMessage('Flagsmith: No feature flag selected to toggle.');
+        return;
+      }
+
+      // Delegate directly to Member 2's command
+      await vscode.commands.executeCommand('flagsmithLens.toggleFlag', flagKey);
+    }),
+
+    // 4. Create Flag
     vscode.commands.registerCommand('flagsmithLens.createFlag', async () => {
       const name = await vscode.window.showInputBox({
         prompt: 'Enter unique feature flag name (e.g., enable_smart_checkout)',
@@ -132,12 +180,12 @@ export function registerCommands(context: vscode.ExtensionContext): void {
       );
     }),
 
-    // 4. Open Studio Webview
+    // 5. Open Studio Webview
     vscode.commands.registerCommand('flagsmithLens.openStudio', (initialTab?: 'persona' | 'chaos') => {
       StudioWebviewPanel.render(context.extensionUri, initialTab);
     }),
 
-    // 5. Set Master API Key
+    // 6. Set Master API Key
     vscode.commands.registerCommand('flagsmithLens.setApiKey', async () => {
       const current = await configManager.getApiKey();
       const input = await vscode.window.showInputBox({

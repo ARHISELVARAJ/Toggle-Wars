@@ -70,6 +70,12 @@
         "category": "Flagsmith"
       },
       {
+        "command": "flagsmithLens.toggleFlagFromTree",
+        "title": "Flagsmith: Toggle Feature State",
+        "icon": "$(sync)",
+        "category": "Flagsmith"
+      },
+      {
         "command": "flagsmithLens.showFlagDetails",
         "title": "Flagsmith: Show Flag Details",
         "category": "Flagsmith"
@@ -106,7 +112,7 @@
       ],
       "view/item/context": [
         {
-          "command": "flagsmithLens.toggleFlag",
+          "command": "flagsmithLens.toggleFlagFromTree",
           "when": "view == flagsmithLens.flagsView && viewItem == flag-item",
           "group": "inline"
         },
