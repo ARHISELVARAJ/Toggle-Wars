@@ -1,16 +1,21 @@
 import * as vscode from 'vscode';
+import { AstFlagScanner, type ScannedFlagCall } from '@flagsmith-devex/core';
 import { FlagStore } from './flagStore';
 import { FlagsmithCodeLensProvider } from './codeLensProvider';
 import { FlagsmithDiagnosticProvider, FLAG_DIAGNOSTIC_CODE } from './diagnosticsProvider';
 import { FlagsmithCompletionProvider, FlagsmithHoverProvider } from './completionHoverProvider';
+import { StaleFlagCleaner } from './staleFlagCleaner';
 
 export * from './flagStore';
 export * from './codeLensProvider';
 export * from './diagnosticsProvider';
 export * from './completionHoverProvider';
+export * from './staleFlagCleaner';
 
 export function registerEditorFeatures(context: vscode.ExtensionContext): void {
   const store = FlagStore.getInstance();
+  const scanner = new AstFlagScanner();
+  const staleCleaner = new StaleFlagCleaner(store);
   context.subscriptions.push(store);
 
   const selector: vscode.DocumentFilter[] = [
@@ -137,7 +142,6 @@ export function registerEditorFeatures(context: vscode.ExtensionContext): void {
           `Flagsmith: Flag '${flagKey}' created successfully in Flagsmith!`
         );
 
-        // Re-analyze active documents to immediately clear squigglies
         for (const editor of vscode.window.visibleTextEditors) {
           diagnosticProvider.analyzeDocument(editor.document);
         }
@@ -147,13 +151,38 @@ export function registerEditorFeatures(context: vscode.ExtensionContext): void {
       }
     }),
 
+    vscode.commands.registerCommand('flagsmithLens.cleanFlag', async (uri?: vscode.Uri, call?: ScannedFlagCall) => {
+      if (uri && call) {
+        const doc = await vscode.workspace.openTextDocument(uri);
+        await staleCleaner.cleanFlag(doc, call);
+        return;
+      }
+
+      const editor = vscode.window.activeTextEditor;
+      if (!editor) {
+        vscode.window.showWarningMessage('No active editor found to clean flag.');
+        return;
+      }
+
+      const calls = scanner.scanSourceText(editor.document.fileName, editor.document.getText());
+      const cursor = editor.selection.active;
+      const targetCall = calls.find(
+        (c) =>
+          c.ifStatement &&
+          c.ifStatement.fullRange.startLine <= cursor.line &&
+          c.ifStatement.fullRange.endLine >= cursor.line
+      );
+
+      if (targetCall) {
+        await staleCleaner.cleanFlag(editor.document, targetCall);
+      } else {
+        vscode.window.showInformationMessage('No feature flag conditional statement found at cursor position.');
+      }
+    }),
+
     vscode.commands.registerCommand('flagsmithLens.analyzeImpact', async (flagKey?: string) => {
       if (!flagKey) return;
       vscode.window.showInformationMessage(`Flagsmith: Analyzing impact for '${flagKey}' across workspace...`);
-    }),
-
-    vscode.commands.registerCommand('flagsmithLens.cleanFlag', async (_uri?: vscode.Uri, _call?: unknown) => {
-      vscode.window.showInformationMessage('Flagsmith: Stale flag clean triggered!');
     })
   );
 
