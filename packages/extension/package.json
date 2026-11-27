@@ -18,13 +18,29 @@
       {
         "command": "flagsmithLens.refreshFlags",
         "title": "Flagsmith: Refresh Flags"
+      },
+      {
+        "command": "flagsmithLens.toggleFlag",
+        "title": "Flagsmith: Toggle Feature State"
+      },
+      {
+        "command": "flagsmithLens.showFlagDetails",
+        "title": "Flagsmith: Show Flag Details"
+      },
+      {
+        "command": "flagsmithLens.cleanFlag",
+        "title": "Flagsmith: Clean Stale Flag Condition"
+      },
+      {
+        "command": "flagsmithLens.analyzeImpact",
+        "title": "Flagsmith: Analyze Flag Impact"
       }
     ]
   },
   "scripts": {
     "build": "esbuild src/extension.ts --bundle --outfile=dist/extension.js --external:vscode --format=cjs --platform=node --sourcemap",
     "typecheck": "tsc --noEmit",
-    "test": "node test/flagStore.test.mjs"
+    "test": "node --test test/*.test.mjs"
   },
   "dependencies": {
     "@flagsmith-devex/core": "0.1.0"
