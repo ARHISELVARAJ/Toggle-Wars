@@ -58,35 +58,59 @@ export class FlagsmithAdminClient {
     return (await res.json()) as T;
   }
 
-  private unwrapList<T>(data: T[] | PaginatedResponse<T>): T[] {
-    return Array.isArray(data) ? data : data.results ?? [];
+  private normalizeNextPath(nextUrl: string): string {
+    if (nextUrl.startsWith('http://') || nextUrl.startsWith('https://')) {
+      const parsed = new URL(nextUrl);
+      return `${parsed.pathname}${parsed.search}`;
+    }
+    return nextUrl.startsWith('/') ? nextUrl : `/${nextUrl}`;
+  }
+
+  private async fetchAllPages<T>(initialPath: string): Promise<T[]> {
+    const allResults: T[] = [];
+    const visited = new Set<string>();
+    let currentPath: string | null = initialPath;
+
+    while (currentPath && !visited.has(currentPath)) {
+      visited.add(currentPath);
+      const data: T[] | PaginatedResponse<T> = await this.request<T[] | PaginatedResponse<T>>(currentPath);
+
+      if (Array.isArray(data)) {
+        allResults.push(...data);
+        break;
+      }
+
+      if (Array.isArray(data.results)) {
+        allResults.push(...data.results);
+      }
+
+      currentPath = data.next ? this.normalizeNextPath(data.next) : null;
+    }
+
+    return allResults;
   }
 
   async getProjects(): Promise<ProjectItem[]> {
-    const data = await this.request<ProjectItem[] | PaginatedResponse<ProjectItem>>('/api/v1/projects/');
-    return this.unwrapList(data);
+    return this.fetchAllPages<ProjectItem>('/api/v1/projects/');
   }
 
   async getEnvironments(projectId: number): Promise<EnvironmentItem[]> {
-    const data = await this.request<EnvironmentItem[] | PaginatedResponse<EnvironmentItem>>(
+    return this.fetchAllPages<EnvironmentItem>(
       `/api/v1/environments/?project=${encodeURIComponent(projectId)}`
     );
-    return this.unwrapList(data);
   }
 
   async getFeatures(projectId: number): Promise<FeatureItem[]> {
-    const data = await this.request<FeatureItem[] | PaginatedResponse<FeatureItem>>(
+    return this.fetchAllPages<FeatureItem>(
       `/api/v1/projects/${encodeURIComponent(projectId)}/features/`
     );
-    return this.unwrapList(data);
   }
 
   async getFeatureStates(environmentApiKey: string, featureId?: number): Promise<FeatureStateItem[]> {
     const query = featureId !== undefined ? `?feature=${encodeURIComponent(featureId)}` : '';
-    const data = await this.request<FeatureStateItem[] | PaginatedResponse<FeatureStateItem>>(
+    return this.fetchAllPages<FeatureStateItem>(
       `/api/v1/environments/${encodeURIComponent(environmentApiKey)}/featurestates/${query}`
     );
-    return this.unwrapList(data);
   }
 
   async toggleFeatureState(
