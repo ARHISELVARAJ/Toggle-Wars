@@ -2,10 +2,12 @@ import * as vscode from 'vscode';
 import { FlagStore } from './flagStore';
 import { FlagsmithCodeLensProvider } from './codeLensProvider';
 import { FlagsmithDiagnosticProvider, FLAG_DIAGNOSTIC_CODE } from './diagnosticsProvider';
+import { FlagsmithCompletionProvider, FlagsmithHoverProvider } from './completionHoverProvider';
 
 export * from './flagStore';
 export * from './codeLensProvider';
 export * from './diagnosticsProvider';
+export * from './completionHoverProvider';
 
 export function registerEditorFeatures(context: vscode.ExtensionContext): void {
   const store = FlagStore.getInstance();
@@ -34,7 +36,21 @@ export function registerEditorFeatures(context: vscode.ExtensionContext): void {
     })
   );
 
-  // 3. Register Commands
+  // 3. Register Autocomplete & Hover Providers
+  const completionProvider = new FlagsmithCompletionProvider(store);
+  const hoverProvider = new FlagsmithHoverProvider(store);
+  context.subscriptions.push(
+    vscode.languages.registerCompletionItemProvider(
+      selector,
+      completionProvider,
+      '"',
+      "'",
+      '`'
+    ),
+    vscode.languages.registerHoverProvider(selector, hoverProvider)
+  );
+
+  // 4. Register Commands
   context.subscriptions.push(
     vscode.commands.registerCommand('flagsmithLens.toggleFlag', async (flagKey?: string) => {
       if (!flagKey) {
