@@ -1,0 +1,19 @@
+{
+  "name": "flagsmith-devex-suite",
+  "version": "0.1.0",
+  "private": true,
+  "description": "End-to-end developer productivity, CI/CD drift guard, and chaos resilience suite for Flagsmith",
+  "workspaces": [
+    "packages/*",
+    "demo-app"
+  ],
+  "scripts": {
+    "build:core": "npm run build --workspace=@flagsmith-devex/core",
+    "build:chaos": "npm run build --workspace=@flagsmith-devex/chaos-relay",
+    "build:cli": "npm run build --workspace=@flagsmith-devex/cli",
+    "build:ext": "npm run build --workspace=flagsmith-lens",
+    "build:all": "npm run build:core && npm run build:chaos && npm run build:cli && npm run build:ext",
+    "docker:up": "docker compose up -d",
+    "docker:down": "docker compose down"
+  }
+}

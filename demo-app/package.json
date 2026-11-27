@@ -1,0 +1,6 @@
+{
+  "name": "flagsmith-demo-app",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Interactive demo web app wired with real Flagsmith SDK through Chaos Relay"
+}

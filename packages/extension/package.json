@@ -1,0 +1,36 @@
+{
+  "name": "flagsmith-lens",
+  "displayName": "Flagsmith DevStudio",
+  "description": "Inline feature flag toggles, stale flag cleaner, persona simulator, and chaos resilience controller for Flagsmith",
+  "version": "0.1.0",
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./dist/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "flagsmithLens.refreshFlags",
+        "title": "Flagsmith: Refresh Flags"
+      }
+    ]
+  },
+  "scripts": {
+    "build": "esbuild src/extension.ts --bundle --outfile=dist/extension.js --external:vscode --format=cjs --platform=node --sourcemap",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@flagsmith-devex/core": "0.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/vscode": "^1.90.0",
+    "esbuild": "^0.24.0"
+  }
+}
