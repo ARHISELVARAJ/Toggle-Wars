@@ -7,6 +7,7 @@
     "vscode": "^1.90.0"
   },
   "categories": [
+    "Programming Languages",
     "Other"
   ],
   "activationEvents": [
@@ -14,28 +15,152 @@
   ],
   "main": "./dist/extension.js",
   "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "flagsmith-explorer",
+          "title": "Flagsmith DevStudio",
+          "icon": "$(symbol-flags)"
+        }
+      ]
+    },
+    "views": {
+      "flagsmith-explorer": [
+        {
+          "id": "flagsmithLens.flagsView",
+          "name": "Feature Flags"
+        }
+      ]
+    },
     "commands": [
       {
         "command": "flagsmithLens.refreshFlags",
-        "title": "Flagsmith: Refresh Flags"
+        "title": "Flagsmith: Refresh Flags",
+        "icon": "$(sync)",
+        "category": "Flagsmith"
+      },
+      {
+        "command": "flagsmithLens.switchEnvironment",
+        "title": "Flagsmith: Switch Active Environment",
+        "icon": "$(server-environment)",
+        "category": "Flagsmith"
+      },
+      {
+        "command": "flagsmithLens.createFlag",
+        "title": "Flagsmith: Create Feature Flag",
+        "icon": "$(add)",
+        "category": "Flagsmith"
+      },
+      {
+        "command": "flagsmithLens.openStudio",
+        "title": "Flagsmith: Open Flagsmith Studio (Persona & Chaos)",
+        "icon": "$(layout-panel)",
+        "category": "Flagsmith"
+      },
+      {
+        "command": "flagsmithLens.setApiKey",
+        "title": "Flagsmith: Set Master API Key",
+        "icon": "$(key)",
+        "category": "Flagsmith"
       },
       {
         "command": "flagsmithLens.toggleFlag",
-        "title": "Flagsmith: Toggle Feature State"
+        "title": "Flagsmith: Toggle Feature State",
+        "icon": "$(sync)",
+        "category": "Flagsmith"
+      },
+      {
+        "command": "flagsmithLens.toggleFlagFromTree",
+        "title": "Flagsmith: Toggle Feature State",
+        "icon": "$(sync)",
+        "category": "Flagsmith"
       },
       {
         "command": "flagsmithLens.showFlagDetails",
-        "title": "Flagsmith: Show Flag Details"
+        "title": "Flagsmith: Show Flag Details",
+        "category": "Flagsmith"
       },
       {
         "command": "flagsmithLens.cleanFlag",
-        "title": "Flagsmith: Clean Stale Flag Condition"
+        "title": "Flagsmith: Clean Stale Flag Condition",
+        "category": "Flagsmith"
       },
       {
         "command": "flagsmithLens.analyzeImpact",
-        "title": "Flagsmith: Analyze Flag Impact"
+        "title": "Flagsmith: Analyze Flag Impact",
+        "icon": "$(search)",
+        "category": "Flagsmith"
       }
-    ]
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "flagsmithLens.refreshFlags",
+          "when": "view == flagsmithLens.flagsView",
+          "group": "navigation@1"
+        },
+        {
+          "command": "flagsmithLens.createFlag",
+          "when": "view == flagsmithLens.flagsView",
+          "group": "navigation@2"
+        },
+        {
+          "command": "flagsmithLens.openStudio",
+          "when": "view == flagsmithLens.flagsView",
+          "group": "navigation@3"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "flagsmithLens.toggleFlagFromTree",
+          "when": "view == flagsmithLens.flagsView && viewItem == flag-item",
+          "group": "inline"
+        },
+        {
+          "command": "flagsmithLens.showFlagDetails",
+          "when": "view == flagsmithLens.flagsView && viewItem == flag-item"
+        },
+        {
+          "command": "flagsmithLens.switchEnvironment",
+          "when": "view == flagsmithLens.flagsView && (viewItem == environment-item || viewItem == active-environment-item)"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Flagsmith DevStudio",
+      "properties": {
+        "flagsmith.apiUrl": {
+          "type": "string",
+          "default": "http://localhost:8000",
+          "description": "Base URL of the Flagsmith Management API server."
+        },
+        "flagsmith.projectId": {
+          "type": "number",
+          "default": 1,
+          "description": "Default Flagsmith Project ID to inspect and manage."
+        },
+        "flagsmith.activeEnvironment": {
+          "type": "string",
+          "default": "Development",
+          "description": "Active environment used for inline evaluation and toggling."
+        },
+        "flagsmith.environmentKey": {
+          "type": "string",
+          "default": "",
+          "description": "Flagsmith SDK Client Environment Key (used for Edge identity evaluations)."
+        },
+        "flagsmith.chaosControlUrl": {
+          "type": "string",
+          "default": "http://localhost:8091",
+          "description": "URL of the local Chaos Relay Control API."
+        },
+        "flagsmith.refreshInterval": {
+          "type": "number",
+          "default": 10,
+          "description": "Interval in seconds to automatically sync flags from Flagsmith (0 to disable)."
+        }
+      }
+    }
   },
   "scripts": {
     "build": "esbuild src/extension.ts --bundle --outfile=dist/extension.js --external:vscode --format=cjs --platform=node --sourcemap",
