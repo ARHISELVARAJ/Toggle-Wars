@@ -39,6 +39,9 @@ jobs:
       - name: Run Core pagination tests
         run: node --test packages/core/test/pagination.test.mjs
 
+      - name: Build FlagGuard CLI
+        run: npm run build --workspace=@flagsmith-devex/cli
+
       - name: Run FlagGuard CLI tests
         run: npm test --workspace=@flagsmith-devex/cli
 
@@ -50,9 +53,6 @@ jobs:
 
       - name: Typecheck ToggleStore Demo App
         run: npm run typecheck --workspace=flagsmith-demo-app
-
-      - name: Build FlagGuard CLI
-        run: npm run build --workspace=@flagsmith-devex/cli
 
       - name: Build ToggleStore Demo App
         run: npm run build --workspace=flagsmith-demo-app
