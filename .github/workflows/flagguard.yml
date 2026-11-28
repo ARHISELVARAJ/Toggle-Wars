@@ -1,0 +1,94 @@
+name: FlagGuard CI
+
+on:
+  push:
+    branches:
+      - '**'
+  pull_request:
+    branches:
+      - main
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    name: Build, Test & FlagGuard Audit
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build Core
+        run: npm run build:core
+
+      - name: Run Core pagination tests
+        run: node --test packages/core/test/pagination.test.mjs
+
+      - name: Run FlagGuard CLI tests
+        run: npm test --workspace=@flagsmith-devex/cli
+
+      - name: Run ToggleStore Demo App tests
+        run: npm test --workspace=flagsmith-demo-app
+
+      - name: Typecheck FlagGuard CLI
+        run: npm run typecheck --workspace=@flagsmith-devex/cli
+
+      - name: Typecheck ToggleStore Demo App
+        run: npm run typecheck --workspace=flagsmith-demo-app
+
+      - name: Build FlagGuard CLI
+        run: npm run build --workspace=@flagsmith-devex/cli
+
+      - name: Build ToggleStore Demo App
+        run: npm run build --workspace=flagsmith-demo-app
+
+      - name: Run FlagGuard remote audit
+        env:
+          FLAGSMITH_API_KEY: ${{ secrets.FLAGSMITH_API_KEY }}
+          FLAGSMITH_API_URL: ${{ vars.FLAGSMITH_API_URL }}
+          FLAGSMITH_PROJECT_ID: ${{ vars.FLAGSMITH_PROJECT_ID }}
+        run: |
+          if [ -z "${FLAGSMITH_API_KEY}" ] || [ -z "${FLAGSMITH_API_URL}" ]; then
+            echo "::notice title=FlagGuard Remote Audit Not Run::FLAGSMITH_API_KEY secret or FLAGSMITH_API_URL variable is not configured (or withheld on fork PR). Remote Flagsmith audit was not executed."
+            exit 0
+          fi
+
+          python3 - <<'PY'
+          import os
+          import sys
+          from urllib.parse import urlparse
+
+          raw_url = os.environ.get("FLAGSMITH_API_URL", "").strip()
+          try:
+              parsed = urlparse(raw_url)
+          except ValueError:
+              print("::error title=Invalid Remote Endpoint::FLAGSMITH_API_URL is malformed.")
+              sys.exit(2)
+
+          hostname = (parsed.hostname or "").lower()
+          if parsed.scheme not in ("http", "https") or not hostname:
+              print("::error title=Invalid Remote Endpoint::FLAGSMITH_API_URL must be a valid http(s) URL with a hostname.")
+              sys.exit(2)
+
+          if hostname in ("localhost", "127.0.0.1", "::1"):
+              print("::error title=Invalid Remote Endpoint::FLAGSMITH_API_URL must not target localhost, 127.0.0.1, or ::1 on a GitHub-hosted runner.")
+              sys.exit(2)
+          PY
+
+          set -o pipefail
+          node packages/cli/dist/index.js audit --dir . --format markdown | tee -a "${GITHUB_STEP_SUMMARY}"

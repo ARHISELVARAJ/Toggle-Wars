@@ -35,10 +35,16 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
     if (this.state.hasError) {
       return (
         <div className="error-boundary-card" role="alert">
-          <div className="error-boundary-badge">Recovered Safely</div>
-          <h3>{this.props.fallbackTitle ?? 'Component Fallback Active'}</h3>
-          <p>{this.state.errorMessage}</p>
-          <button type="button" className="btn btn-secondary" onClick={this.handleReset}>
+          <span className="chip chip-err" style={{ marginBottom: 10 }}>
+            Recovered Safely
+          </span>
+          <h3 className="pricing-name" style={{ marginBottom: 6 }}>
+            {this.props.fallbackTitle ?? 'Component Fallback Active'}
+          </h3>
+          <p className="pricing-desc" style={{ marginBottom: 14 }}>
+            {this.state.errorMessage}
+          </p>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={this.handleReset}>
             Retry Component
           </button>
         </div>
